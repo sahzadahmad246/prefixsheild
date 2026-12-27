@@ -15,6 +15,13 @@ class BlockSettings(context: android.content.Context) {
         prefs.edit().putBoolean(KEY_SAVED, enabled).commit()
     }
 
+    fun silenceWhenScreenTurnsOff(): Boolean =
+        prefs.getBoolean("silence_when_screen_turns_off", true)
+
+    fun setSilenceWhenScreenTurnsOff(enabled: Boolean) {
+        prefs.edit().putBoolean("silence_when_screen_turns_off", enabled).apply()
+    }
+
     fun shouldPromptDialer(): Boolean {
         return System.currentTimeMillis() >= prefs.getLong(KEY_DIALER_SNOOZE, 0L)
     }

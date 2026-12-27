@@ -2,7 +2,9 @@
 
 package dev.shahzad.prefixshield
 
+import android.content.Intent
 import android.provider.CallLog
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -89,6 +91,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,6 +100,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -397,7 +401,7 @@ fun DialerApp(
                 text = {
                     Column {
                         Text(
-                            "myPhone ${updateRelease?.versionName.orEmpty()} is available.",
+                            "Relay Phone ${updateRelease?.versionName.orEmpty()} is available.",
                             color = TextMain,
                             fontSize = 15.sp
                         )
@@ -429,10 +433,10 @@ fun DialerApp(
                     onSnoozeDialerPrompt()
                 },
                 containerColor = Surface,
-                title = { Text("Set myPhone as default", color = TextMain) },
+                title = { Text("Set Relay Phone as default", color = TextMain) },
                 text = {
                     Text(
-                        "myPhone needs to be the default Phone app for accept, hang up, and in-call controls. If Google says the app was denied, open App info → ⋮ → Allow restricted settings, then try again.",
+                        "Relay Phone needs to be the default Phone app for accept, hang up, and in-call controls. If Google says the app was denied, open App info → ⋮ → Allow restricted settings, then try again.",
                         color = TextDim
                     )
                 },
@@ -1131,7 +1135,7 @@ private fun DialPadSheet(
     onPlaceCall: (String) -> Unit,
     onClose: () -> Unit
 ) {
-    var digits by remember { mutableStateOf("") }
+    var digits by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(seedDigits) {
         if (seedDigits.isNotBlank()) {
             digits = seedDigits.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
@@ -1164,15 +1168,14 @@ private fun DialPadSheet(
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(
-                modifier = Modifier
-                    .padding(bottom = 8.dp)
-                    .size(width = 36.dp, height = 5.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Fill)
-                    .clickable(onClick = onClose)
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Keypad", fontSize = 26.sp, color = TextMain, modifier = Modifier.weight(1f))
+            IconButton(onClick = onClose) {
+                Icon(Icons.Outlined.Close, contentDescription = "Close keypad", tint = TextMain)
+            }
         }
         Text(
             if (digits.isBlank()) "Recents" else "Matches",
@@ -1224,33 +1227,50 @@ private fun DialPadSheet(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = digits.ifEmpty { " " },
-            color = TextMain,
-            fontSize = if (digits.length > 13) 26.sp else 34.sp,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            modifier = Modifier.fillMaxWidth()
+        BasicTextField(
+            value = digits,
+            onValueChange = { input ->
+                digits = input.filter { it.isDigit() || it in "+*#" }.take(20)
+            },
+            textStyle = androidx.compose.ui.text.TextStyle(
+                color = TextMain,
+                fontSize = if (digits.length > 13) 26.sp else 34.sp,
+                textAlign = TextAlign.Center
+            ),
+            cursorBrush = SolidColor(Accent),
+            keyboardOptions = KeyboardOptions(showKeyboardOnFocus = false),
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Surface)
+                .padding(12.dp),
+            decorationBox = { field ->
+                Box(contentAlignment = Alignment.Center) {
+                    if (digits.isEmpty()) Text("Enter number", color = TextDim)
+                    field()
+                }
+            }
         )
         Spacer(Modifier.height(6.dp))
         keys.chunked(3).forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 row.forEach { (digit, letters, _) ->
                     Box(
                         modifier = Modifier
                             .padding(vertical = 3.dp)
-                            .size(68.dp)
-                            .clip(CircleShape)
+                            .weight(1f)
+                            .height(56.dp)
+                            .clip(RoundedCornerShape(20.dp))
                             .background(Fill)
                             .combinedClickable(
                                 onClick = { if (digits.length < 20) digits += digit },
-                                onLongClick = {
-                                    if (digit == "0") digits += "+" else if (digits.length < 20) digits += digit
-                                }
+                                onLongClick = if (digit == "0") {
+                                    { if (digits.length < 20) digits += "+" }
+                                } else null
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1335,6 +1355,11 @@ private fun SettingsScreen(
     onExportContacts: () -> Unit,
     onImportContacts: () -> Unit
 ) {
+    val context = LocalContext.current
+    val callSettings = remember(context) { BlockSettings(context) }
+    var silenceOnScreenOff by remember(callSettings) {
+        mutableStateOf(callSettings.silenceWhenScreenTurnsOff())
+    }
     val focus = LocalFocusManager.current
     var pendingDelete by remember { mutableStateOf<PrefixRule?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -1370,8 +1395,33 @@ private fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             SettingsGroup(
+                header = "Side buttons",
+                footer = "Volume buttons silence an incoming ring. When enabled, turning off the screen also silences it. Power button hang-up is managed by Android."
+            ) {
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.Notifications,
+                    iconBg = Accent,
+                    title = "Silence when screen turns off",
+                    checked = silenceOnScreenOff,
+                    onCheckedChange = { enabled ->
+                        callSettings.setSilenceWhenScreenTurnsOff(enabled)
+                        silenceOnScreenOff = enabled
+                    }
+                )
+                SettingsDivider()
+                SettingsNavRow(
+                    icon = Icons.Outlined.Settings,
+                    iconBg = Accent,
+                    title = "Android accessibility",
+                    value = "",
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    }
+                )
+            }
+            SettingsGroup(
                 header = "Phone",
-                footer = "myPhone needs to be the default phone app to place, answer, and silence calls."
+                footer = "Relay Phone needs to be the default phone app to place, answer, and silence calls."
             ) {
                 SettingsNavRow(
                     icon = Icons.Outlined.Call,
@@ -1537,7 +1587,7 @@ private fun SettingsScreen(
                 )
             }
             Text(
-                "myPhone $appVersion",
+                "Relay Phone $appVersion",
                 color = TextDim,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,

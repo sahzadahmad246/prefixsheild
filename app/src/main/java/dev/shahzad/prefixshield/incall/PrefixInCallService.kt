@@ -16,10 +16,13 @@ import dev.shahzad.prefixshield.CallDecision
 import dev.shahzad.prefixshield.NumberMatcher
 
 class PrefixInCallService : InCallService() {
+    private val settings by lazy { BlockSettings(this) }
+    private var wasRinging = false
+
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF && CallSession.ui.value.incoming) {
-                CallRingtone.silence()
+            if (intent.action == Intent.ACTION_SCREEN_OFF && settings.silenceWhenScreenTurnsOff()) {
+                onSilenceRinger()
             }
         }
     }
@@ -41,6 +44,8 @@ class PrefixInCallService : InCallService() {
         CallSession.onChanged = null
         CallSession.unbind(this)
         CallRingtone.stop()
+        CallRingtone.resetSilence()
+        wasRinging = false
         CallNotifier.cancel(this)
         if (receiverRegistered) {
             unregisterReceiver(screenOffReceiver)
@@ -56,7 +61,7 @@ class PrefixInCallService : InCallService() {
             details?.handle?.toString(),
             details?.handle?.schemeSpecificPart
         )
-        if (call.state == Call.STATE_RINGING && BlockSettings(this).isBlockingEnabled()) {
+        if (call.state == Call.STATE_RINGING && settings.isBlockingEnabled()) {
             val matched = CallDecision.shouldBlock(this, raws)
             if (matched != null) {
                 BlockRecorder.record(
@@ -86,9 +91,16 @@ class PrefixInCallService : InCallService() {
         CallSession.publish()
     }
 
+    override fun onSilenceRinger() {
+        if (CallSession.ui.value.incoming) CallRingtone.silence()
+    }
+
     private fun refreshChrome() {
         val model = CallSession.ui.value
-        setProximity(model.hasCall && model.audioRoute == CallAudioState.ROUTE_EARPIECE)
+        val ringing = model.incoming && model.state == Call.STATE_RINGING
+        if (!ringing && wasRinging) CallRingtone.resetSilence()
+        wasRinging = ringing
+        setProximity(model.hasCall && model.audioRoute == CallAudioState.ROUTE_EARPIECE && !ringing)
         if (!model.hasCall) {
             CallRingtone.stop()
             CallRingtone.resetSilence()
@@ -96,7 +108,7 @@ class PrefixInCallService : InCallService() {
             return
         }
         CallNotifier.show(this, model)
-        if (model.incoming && model.state == Call.STATE_RINGING && !CallRingtone.isSilenced()) {
+        if (ringing && !CallRingtone.isSilenced()) {
             CallRingtone.start(this)
         } else {
             CallRingtone.stop()

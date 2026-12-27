@@ -7,36 +7,27 @@ import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
@@ -55,7 +46,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,25 +53,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 
-private val CallBg = Color.Black
-private val CallGray = Color(0xFF3A3A3C)
-private val CallGreen = Color(0xFF34C759)
-private val CallRed = Color(0xFFFF3B30)
+private val CallBg = Color(0xFF111728)
+private val CallGray = Color(0xFF27334C)
+private val CallGreen = Color(0xFF187549)
+private val CallRed = Color(0xFFB93143)
 private val CallWhite = Color.White
-private val CallDim = Color(0xFF8E8E93)
+private val CallDim = Color(0xFFB7C5DD)
 
 class InCallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -114,7 +103,7 @@ class InCallActivity : ComponentActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (CallSession.ui.value.incoming && isSilenceKey(keyCode)) {
-            CallRingtone.silence()
+            CallSession.service?.onSilenceRinger()
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -123,12 +112,18 @@ class InCallActivity : ComponentActivity() {
     private fun isSilenceKey(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
         keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
         keyCode == KeyEvent.KEYCODE_VOLUME_MUTE ||
-        keyCode == KeyEvent.KEYCODE_MUTE ||
-        keyCode == KeyEvent.KEYCODE_HEADSETHOOK
+        keyCode == KeyEvent.KEYCODE_MUTE
 }
 
 @Composable
 private fun InCallScreen(model: CallUiModel) {
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(model.incoming) { appeared = model.incoming }
+    val expanded by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0f,
+        animationSpec = tween(250),
+        label = "Incoming call accent"
+    )
     var keypad by remember { mutableStateOf(false) }
     var audioMenu by remember { mutableStateOf(false) }
     var seconds by remember { mutableIntStateOf(0) }
@@ -148,14 +143,41 @@ private fun InCallScreen(model: CallUiModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CallBg)
+            .background(Brush.verticalGradient(listOf(Color(0xFF22385F), CallBg)))
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 28.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(48.dp))
-        Text(model.title, color = CallWhite, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(12.dp))
+        if (model.incoming) {
+            Box(
+                modifier = Modifier
+                    .padding(bottom = 16.dp)
+                    .size(84.dp)
+                    .graphicsLayer {
+                        scaleX = 0.92f + 0.08f * expanded
+                        scaleY = scaleX
+                    }
+                    .clip(CircleShape)
+                    .background(Color(0xFF38537C)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.PhoneInTalk, contentDescription = null, tint = CallWhite)
+            }
+        }
+        Text(
+            model.title,
+            color = CallWhite,
+            fontSize = 32.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (model.incoming && model.name.isNotBlank() && model.number.isNotBlank()) {
+            Text(model.number, color = CallDim, fontSize = 17.sp)
+        }
         Spacer(Modifier.height(8.dp))
         Text(
             when {
@@ -178,19 +200,19 @@ private fun InCallScreen(model: CallUiModel) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                IosAction(
+                CallAction(
                     if (model.muted) Icons.Filled.MicOff else Icons.Filled.Mic,
                     if (model.muted) "unmute" else "mute",
                     model.muted
                 ) { CallSession.setMuted(!model.muted) }
-                IosAction(Icons.Filled.Dialpad, if (keypad) "hide" else "keypad", keypad) {
+                CallAction(Icons.Filled.Dialpad, if (keypad) "hide" else "keypad", keypad) {
                     keypad = !keypad
                 }
                 Box {
                     val extraRoute = model.audioOptions.any {
                         it.route == CallAudioState.ROUTE_BLUETOOTH || it.route == CallAudioState.ROUTE_WIRED_HEADSET
                     }
-                    IosAction(audioIcon(model.audioRoute), model.audioLabel.lowercase(), model.audioRoute != CallAudioState.ROUTE_EARPIECE) {
+                    CallAction(audioIcon(model.audioRoute), model.audioLabel.lowercase(), model.audioRoute != CallAudioState.ROUTE_EARPIECE) {
                         if (extraRoute) {
                             audioMenu = true
                         } else {
@@ -229,7 +251,7 @@ private fun InCallScreen(model: CallUiModel) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                IosAction(
+                CallAction(
                     if (model.holding) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                     if (model.holding) "resume" else "hold",
                     model.holding
@@ -262,104 +284,26 @@ private fun InCallScreen(model: CallUiModel) {
                 }
             }
             Spacer(Modifier.height(18.dp))
-            SlideToAnswer(
-                onAnswer = {
-                    CallRingtone.stop()
-                    CallSession.answer()
-                },
-                onDecline = {
-                    CallRingtone.stop()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                CallControl(Icons.Filled.CallEnd, CallRed, "Decline") {
                     CallSession.reject()
                 }
-            )
+                CallControl(Icons.Filled.Call, CallGreen, "Answer") {
+                    CallSession.answer()
+                }
+            }
         } else {
-            IosCallButton(Icons.Filled.CallEnd, CallRed, "End") { CallSession.hangup() }
+            CallControl(Icons.Filled.CallEnd, CallRed, "End") { CallSession.hangup() }
         }
         Spacer(Modifier.height(28.dp))
     }
 }
 
 @Composable
-private fun SlideToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit) {
-    var drag by remember { mutableFloatStateOf(0f) }
-    val nudge = rememberInfiniteTransition(label = "slide")
-    val shift by nudge.animateFloat(
-        initialValue = 0f,
-        targetValue = 10f,
-        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
-        label = "nudge"
-    )
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(72.dp)
-            .clip(RoundedCornerShape(36.dp))
-            .background(Color(0xFF1C1C1E))
-    ) {
-        val travel = with(LocalDensity.current) { ((maxWidth - 72.dp) / 2).toPx().coerceAtLeast(1f) }
-        val answered = drag > 8f
-        val ending = drag < -8f
-        Row(
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = 78.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                contentDescription = null,
-                tint = CallRed,
-                modifier = Modifier.graphicsLayer { translationX = if (drag == 0f) -shift else 0f }
-            )
-            Text("slide to end", color = if (ending) CallRed else CallDim, fontSize = 15.sp)
-        }
-        Row(
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 78.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("slide to answer", color = if (answered) CallGreen else CallDim, fontSize = 15.sp)
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = CallGreen,
-                modifier = Modifier.graphicsLayer { translationX = if (drag == 0f) shift else 0f }
-            )
-        }
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(8.dp)
-                .offset { IntOffset((travel + drag).roundToInt(), 0) }
-                .size(56.dp)
-                .clip(CircleShape)
-                .background(if (ending) CallRed else CallGreen)
-                .pointerInput(travel) {
-                    detectHorizontalDragGestures(
-                        onHorizontalDrag = { _, delta ->
-                            drag = (drag + delta).coerceIn(-travel, travel)
-                        },
-                        onDragEnd = {
-                            when {
-                                drag > travel * 0.62f -> onAnswer()
-                                drag < -travel * 0.62f -> onDecline()
-                                else -> drag = 0f
-                            }
-                        },
-                        onDragCancel = { drag = 0f }
-                    )
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                if (ending) Icons.Filled.CallEnd else Icons.Filled.Call,
-                contentDescription = "Slide",
-                tint = CallWhite,
-                modifier = Modifier.size(28.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun IosAction(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+private fun CallAction(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
@@ -377,7 +321,7 @@ private fun IosAction(icon: ImageVector, label: String, active: Boolean, onClick
 }
 
 @Composable
-private fun IosCallButton(icon: ImageVector, color: Color, label: String, onClick: () -> Unit) {
+private fun CallControl(icon: ImageVector, color: Color, label: String, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier

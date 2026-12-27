@@ -99,15 +99,16 @@ object CallSession {
     }
 
     fun answer() {
-        primary()?.answer(VideoProfile.STATE_AUDIO_ONLY)
+        primary()?.takeIf { it.state == Call.STATE_RINGING }?.answer(VideoProfile.STATE_AUDIO_ONLY)
     }
 
     fun reject() {
-        primary()?.reject(false, null)
+        primary()?.takeIf { it.state == Call.STATE_RINGING }?.reject(false, null)
     }
 
     fun rejectWithMessage(message: String) {
-        primary()?.reject(message.isNotBlank(), message.ifBlank { null })
+        primary()?.takeIf { it.state == Call.STATE_RINGING }
+            ?.reject(message.isNotBlank(), message.ifBlank { null })
     }
 
     fun hangup() {

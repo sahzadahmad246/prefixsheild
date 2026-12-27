@@ -70,6 +70,8 @@ class IncomingBannerActivity : ComponentActivity() {
             }
             IncomingBanner(
                 title = model.title,
+                subtitle = model.number.takeIf { model.name.isNotBlank() && it.isNotBlank() }
+                    ?: "Incoming call",
                 onOpen = { openFullCall() },
                 onDecline = {
                     CallRingtone.stop()
@@ -87,7 +89,7 @@ class IncomingBannerActivity : ComponentActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (CallSession.ui.value.incoming && isSilenceKey(keyCode)) {
-            CallRingtone.silence()
+            CallSession.service?.onSilenceRinger()
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -105,13 +107,13 @@ class IncomingBannerActivity : ComponentActivity() {
     private fun isSilenceKey(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
         keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
         keyCode == KeyEvent.KEYCODE_VOLUME_MUTE ||
-        keyCode == KeyEvent.KEYCODE_MUTE ||
-        keyCode == KeyEvent.KEYCODE_HEADSETHOOK
+        keyCode == KeyEvent.KEYCODE_MUTE
 }
 
 @Composable
 private fun IncomingBanner(
     title: String,
+    subtitle: String,
     onOpen: () -> Unit,
     onDecline: () -> Unit,
     onAnswer: () -> Unit
@@ -127,7 +129,7 @@ private fun IncomingBanner(
                 .fillMaxWidth()
                 .shadow(18.dp, RoundedCornerShape(24.dp))
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xF21C1C1E))
+                .background(Color(0xFA223453))
                 .clickable(onClick = onOpen)
                 .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
@@ -136,7 +138,7 @@ private fun IncomingBanner(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF3A3A3C)),
+                        .background(Color(0xFF38537C)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -156,7 +158,7 @@ private fun IncomingBanner(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text("mobile", color = Color(0xFF8E8E93), fontSize = 13.sp)
+                    Text(subtitle, color = Color(0xFFB7C5DD), fontSize = 13.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -164,8 +166,8 @@ private fun IncomingBanner(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                BannerPill(Color(0xFFFF3B30), "Decline", Modifier.weight(1f), onDecline)
-                BannerPill(Color(0xFF34C759), "Accept", Modifier.weight(1f), onAnswer)
+                BannerPill(Color(0xFFB93143), "Decline", Modifier.weight(1f), onDecline)
+                BannerPill(Color(0xFF187549), "Answer", Modifier.weight(1f), onAnswer)
             }
         }
     }
@@ -180,7 +182,7 @@ private fun BannerPill(
 ) {
     Box(
         modifier = modifier
-            .height(40.dp)
+            .height(48.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(color)
             .clickable(onClick = onClick),

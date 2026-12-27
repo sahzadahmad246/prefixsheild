@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6.0",
-  "apkUrl": "https://github.com/sahzadahmad246/prefixsheild/releases/download/v1.6.0/app-release.apk",
-  "notes": "Fixed call history, dialer, contact form, and slide-to-answer calls."
+  "versionCode": 8,
+  "versionName": "1.7.0",
+  "apkUrl": "https://github.com/sahzadahmad246/prefixsheild/releases/download/v1.7.0/app-release.apk",
+  "notes": "Renamed to Relay Phone. Redesigned incoming calls and the keypad, and added side-button silencing settings."
 }

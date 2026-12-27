@@ -63,7 +63,7 @@ object CallNotifier {
             .setSmallIcon(R.drawable.ic_stat_call)
             .setContentTitle(model.title)
             .setContentText(if (model.incoming && model.state == Call.STATE_RINGING) "mobile" else model.status)
-            .setSubText("myPhone")
+            .setSubText("Relay Phone")
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)
