@@ -1,6 +1,6 @@
 {
-  "versionCode": 8,
-  "versionName": "1.7.0",
-  "apkUrl": "https://github.com/sahzadahmad246/prefixsheild/releases/download/v1.7.0/app-release.apk",
-  "notes": "Renamed to Relay Phone. Redesigned incoming calls and the keypad, and added side-button silencing settings."
+  "versionCode": 9,
+  "versionName": "1.7.1",
+  "apkUrl": "https://github.com/sahzadahmad246/prefixsheild/releases/download/v1.7.1/app-release.apk",
+  "notes": "Fixed the Android keyboard opening on the dial pad. Redesigned the keypad and incoming-call screen."
 }

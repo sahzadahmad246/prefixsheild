@@ -2,6 +2,7 @@
 
 package dev.shahzad.prefixshield
 
+import android.content.ClipboardManager
 import android.content.Intent
 import android.provider.CallLog
 import android.provider.Settings
@@ -51,6 +52,7 @@ import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContactPhone
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.History
@@ -102,6 +104,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -1136,9 +1139,16 @@ private fun DialPadSheet(
     onClose: () -> Unit
 ) {
     var digits by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        focus.clearFocus(force = true)
+        keyboard?.hide()
+    }
     LaunchedEffect(seedDigits) {
         if (seedDigits.isNotBlank()) {
-            digits = seedDigits.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
+            digits = seedDigits.filter { it.isDigit() || it in "+*#" }
             onSeedConsumed()
         }
     }
@@ -1146,180 +1156,140 @@ private fun DialPadSheet(
         ContactStore.suggestions(digits, contacts, logs)
     }
     val keys = listOf(
-        Triple("1", "", ""),
-        Triple("2", "ABC", ""),
-        Triple("3", "DEF", ""),
-        Triple("4", "GHI", ""),
-        Triple("5", "JKL", ""),
-        Triple("6", "MNO", ""),
-        Triple("7", "PQRS", ""),
-        Triple("8", "TUV", ""),
-        Triple("9", "WXYZ", ""),
-        Triple("*", "", ""),
-        Triple("0", "+", ""),
-        Triple("#", "", "")
+        "1" to "", "2" to "ABC", "3" to "DEF",
+        "4" to "GHI", "5" to "JKL", "6" to "MNO",
+        "7" to "PQRS", "8" to "TUV", "9" to "WXYZ",
+        "*" to "", "0" to "+", "#" to ""
     )
+    val dialColor = Color(0xFF175C52)
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Bg)
+            .background(Color(0xFFFAFCFA))
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Keypad", fontSize = 26.sp, color = TextMain, modifier = Modifier.weight(1f))
             IconButton(onClick = onClose) {
-                Icon(Icons.Outlined.Close, contentDescription = "Close keypad", tint = TextMain)
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close keypad", tint = TextMain)
+            }
+            Text("Keypad", color = TextMain, fontSize = 20.sp, modifier = Modifier.weight(1f))
+            IconButton(onClick = {
+                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                val text = clipboard?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                val number = text.trim()
+                    .filterNot { it.isWhitespace() || it in "-()." }
+                if (number.isNotEmpty() && number.all { it.isDigit() || it in "+*#" }) {
+                    digits = number.take(40)
+                }
+            }) {
+                Icon(Icons.Outlined.ContentPaste, contentDescription = "Paste number", tint = dialColor)
             }
         }
-        Text(
-            if (digits.isBlank()) "Recents" else "Matches",
-            color = TextDim,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 8.dp, bottom = 6.dp)
-        )
+
         LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(Surface)
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(vertical = 4.dp)
         ) {
-            if (suggestions.isEmpty()) {
-                item {
-                    Text(
-                        "No matches",
-                        color = TextDim,
-                        fontSize = 15.sp,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-            }
             items(suggestions, key = { it.contactId.toString() + it.primaryNumber }) { item ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onPlaceCall(item.primaryNumber) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            item.name,
-                            color = TextMain,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Text(item.name, color = TextMain, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (item.name != item.primaryNumber) {
                             Text(item.primaryNumber, color = TextDim, fontSize = 13.sp, maxLines = 1)
                         }
                     }
-                    Icon(Icons.Outlined.Call, contentDescription = "Call", tint = Accent, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Call, contentDescription = null, tint = dialColor, modifier = Modifier.size(20.dp))
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        BasicTextField(
-            value = digits,
-            onValueChange = { input ->
-                digits = input.filter { it.isDigit() || it in "+*#" }.take(20)
-            },
-            textStyle = androidx.compose.ui.text.TextStyle(
-                color = TextMain,
-                fontSize = if (digits.length > 13) 26.sp else 34.sp,
-                textAlign = TextAlign.Center
-            ),
-            cursorBrush = SolidColor(Accent),
-            keyboardOptions = KeyboardOptions(showKeyboardOnFocus = false),
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(Surface)
-                .padding(12.dp),
-            decorationBox = { field ->
-                Box(contentAlignment = Alignment.Center) {
-                    if (digits.isEmpty()) Text("Enter number", color = TextDim)
-                    field()
-                }
-            }
-        )
-        Spacer(Modifier.height(6.dp))
-        keys.chunked(3).forEach { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Spacer(Modifier.width(48.dp))
+            Text(
+                text = digits.ifEmpty { "Enter number" },
+                color = if (digits.isEmpty()) TextDim else TextMain,
+                fontSize = when {
+                    digits.isEmpty() -> 17.sp
+                    digits.length > 14 -> 22.sp
+                    else -> 32.sp
+                },
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                modifier = Modifier.size(48.dp),
+                contentAlignment = Alignment.Center
             ) {
-                row.forEach { (digit, letters, _) ->
+                if (digits.isNotEmpty()) {
                     Box(
                         modifier = Modifier
-                            .padding(vertical = 3.dp)
-                            .weight(1f)
-                            .height(56.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Fill)
+                            .fillMaxSize()
+                            .clip(CircleShape)
                             .combinedClickable(
-                                onClick = { if (digits.length < 20) digits += digit },
-                                onLongClick = if (digit == "0") {
-                                    { if (digits.length < 20) digits += "+" }
-                                } else null
+                                onClickLabel = "Delete last digit",
+                                onLongClickLabel = "Clear number",
+                                onClick = { digits = digits.dropLast(1) },
+                                onLongClick = { digits = "" }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(digit, color = TextMain, fontSize = 26.sp, fontWeight = FontWeight.Medium)
-                            if (letters.isNotEmpty()) {
-                                Text(letters, color = TextDim, fontSize = 9.sp, letterSpacing = 1.sp)
-                            }
-                        }
+                        Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = "Delete", tint = TextMain)
                     }
                 }
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Spacer(Modifier.size(68.dp))
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(On)
-                    .clickable { if (digits.isNotBlank()) onPlaceCall(digits) },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Outlined.Call, contentDescription = "Call", tint = Color.White, modifier = Modifier.size(28.dp))
-            }
-            Box(
-                modifier = Modifier.size(68.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                if (digits.isNotEmpty()) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.Backspace,
-                        contentDescription = "Delete",
-                        tint = TextMain,
+        keys.chunked(3).forEach { row ->
+            Row(modifier = Modifier.fillMaxWidth()) {
+                row.forEach { (digit, letters) ->
+                    Column(
                         modifier = Modifier
-                            .size(28.dp)
+                            .weight(1f)
+                            .heightIn(min = 54.dp)
+                            .clip(RoundedCornerShape(20.dp))
                             .combinedClickable(
-                                onClick = { digits = digits.dropLast(1) },
-                                onLongClick = { digits = "" }
-                            )
-                    )
+                                onClick = { if (digits.length < 40) digits += digit },
+                                onLongClickLabel = if (digit == "0") "Enter plus" else null,
+                                onLongClick = if (digit == "0") {
+                                    { if (digits.isEmpty()) digits = "+" }
+                                } else null
+                            ),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(digit, color = TextMain, fontSize = 29.sp, lineHeight = 32.sp)
+                        Text(letters, color = TextDim, fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 1.2.sp)
+                    }
                 }
             }
+        }
+        Button(
+            onClick = { onPlaceCall(digits) },
+            enabled = digits.isNotEmpty(),
+            modifier = Modifier.padding(top = 6.dp).heightIn(min = 48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = dialColor),
+            contentPadding = PaddingValues(horizontal = 30.dp)
+        ) {
+            Icon(Icons.Outlined.Call, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Call")
         }
     }
 }

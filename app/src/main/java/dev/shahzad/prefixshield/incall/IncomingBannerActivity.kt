@@ -129,7 +129,7 @@ private fun IncomingBanner(
                 .fillMaxWidth()
                 .shadow(18.dp, RoundedCornerShape(24.dp))
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFA223453))
+                .background(Color(0xFC142521))
                 .clickable(onClick = onOpen)
                 .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
@@ -138,7 +138,7 @@ private fun IncomingBanner(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF38537C)),
+                        .background(Color(0xFF2C4C43)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -158,7 +158,7 @@ private fun IncomingBanner(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(subtitle, color = Color(0xFFB7C5DD), fontSize = 13.sp)
+                    Text(subtitle, color = Color(0xFFBCD5CE), fontSize = 13.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -166,8 +166,8 @@ private fun IncomingBanner(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                BannerPill(Color(0xFFB93143), "Decline", Modifier.weight(1f), onDecline)
-                BannerPill(Color(0xFF187549), "Answer", Modifier.weight(1f), onAnswer)
+                BannerPill(Color(0xFF63363D), "Decline", Modifier.weight(1f), onDecline)
+                BannerPill(Color(0xFF20634F), "Answer", Modifier.weight(1f), onAnswer)
             }
         }
     }
